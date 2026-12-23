@@ -3,7 +3,8 @@ name: Daily Autohero Car Notifications (Playwright)
 on:
   schedule:
     # Toutes les 10 minutes entre 5h et 20h UTC (pour test)
-    - cron: '*/10 5-20 * * *'
+    # Utilise des minutes explicites au lieu de */10 pour compatibilité maximale
+    - cron: '0,10,20,30,40,50 5-20 * * *'
   workflow_dispatch:
     inputs:
       max_pages:
