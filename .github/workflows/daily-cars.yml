@@ -35,27 +35,24 @@ jobs:
           playwright install-deps chromium
       - name: Inject secrets into config.yaml
         run: |
-          # Use yq to inject only sensitive values from secrets
-          python3 << 'PYEOF'
+          python3 -c "
 import yaml, os, sys
-
 with open('config.yaml', 'r') as f:
     config = yaml.safe_load(f)
-
-# Override only sensitive values from secrets
 if os.environ.get('TELEGRAM_BOT_TOKEN'):
     config['telegram']['bot_token'] = os.environ['TELEGRAM_BOT_TOKEN']
 if os.environ.get('TELEGRAM_CHAT_ID'):
     config['telegram']['chat_id'] = os.environ['TELEGRAM_CHAT_ID']
-
-# Optional: override max_pages from workflow_dispatch input
 max_pages = os.environ.get('MAX_PAGES')
 if max_pages:
     config['autohero']['max_pages'] = int(max_pages)
-
 with open('config.yaml', 'w') as f:
     yaml.dump(config, f, default_flow_style=False, sort_keys=False)
-PYEOF
+"
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MAX_PAGES: ${{ github.event.inputs.max_pages || 3 }}
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
