@@ -361,16 +361,328 @@ class MultiSourceScraper:
     def _scrape_lacentrale(self, page) -> List[Car]:
         """Scrape LaCentrale - liste voitures occasion"""
         cars = []
-        # LaCentrale a une structure différente, nécessite une implémentation spécifique
-        # Pour l'instant, placeholder
-        logger.info("LaCentrale scraping non encore implémenté")
+        logger.info("=== Scraping LaCentrale ===")
+        
+        # Construire l'URL de recherche LaCentrale
+        base_url = "https://www.lacentrale.fr/listing"
+        params = []
+        if self.filters.get('max_price'):
+            params.append(f"budgetMax={self.filters['max_price']}")
+        if self.filters.get('max_mileage'):
+            params.append(f"kmMax={self.filters['max_mileage']}")
+        if self.filters.get('min_year'):
+            params.append(f"yearMin={self.filters['min_year']}")
+        
+        # Types de carburant
+        fuel_map = {'Petrol': 'ESSENCE', 'Diesel': 'DIESEL', 'Hybrid': 'HYBRIDE', 'Electric': 'ELECTRIQUE', 'Plug-in Hybrid': 'HYBRIDE_RECHARGEABLE'}
+        fuel_types = self.filters.get('fuel_types', [])
+        if fuel_types:
+            energies = [fuel_map.get(f, f) for f in fuel_types]
+            params.append(f"energies={','.join(energies)}")
+        
+        # Types de carrosserie
+        body_map = {'SUV': 'SUV', 'Berline': 'BERLINE', 'Break': 'BREAK', 'Compacte': 'COMPACTE', 'Citadine': 'CITADINE'}
+        body_types = self.filters.get('body_types', [])
+        if body_types:
+            carrosseries = [body_map.get(b, b) for b in body_types]
+            params.append(f"bodyTypes={','.join(carrosseries)}")
+        
+        # Marques
+        models = self.filters.get('models', [])
+        if models:
+            makes = [m.split()[0] for m in models]  # Prend la marque (premier mot)
+            params.append(f"makes={','.join(makes)}")
+        
+        params.append("sortBy=relevance")
+        params.append("page=1")
+        
+        query = "&".join(params)
+        search_url = f"https://www.lacentrale.fr/listing?{query}"
+        
+        logger.info(f"Navigation LaCentrale: {search_url}")
+        
+        try:
+            page.goto(search_url, wait_until='domcontentloaded', timeout=60000)
+            page.wait_for_timeout(5000)
+            
+            for page_num in range(1, self.max_pages + 1):
+                logger.info(f"  Page {page_num}...")
+                
+                # Extraire les voitures de la page
+                cars = self._extract_lacentrale_cars(page)
+                logger.info(f"  Trouvé {len(cars)} voitures")
+                
+                # Page suivante
+                if not self._go_to_next_page_lacentrale(page):
+                    break
+                page.wait_for_timeout(3000)
+                
+        except Exception as e:
+            logger.error(f"Erreur LaCentrale: {e}")
+        
         return cars
+
+    def _extract_lacentrale_cars(self, page) -> List[Car]:
+        cars = []
+        try:
+            # LaCentrale utilise des cartes de véhicules
+            car_elements = page.locator('.listing-item, .vehicle-card, .ad-card, [data-testid="vehicle-card"]').all()
+            
+            for elem in car_elements:
+                try:
+                    # Extraire les infos de base
+                    title_elem = elem.locator('.title, .vehicle-title, h3, .ad-title').first
+                    price_elem = elem.locator('.price, .price-value, .price__value').first
+                    mileage_elem = elem.locator('.mileage, .km, .odometer').first
+                    year_elem = elem.locator('.year, .annee, .registration-year').first
+                    link_elem = elem.locator('a').first
+                    
+                    title = title_elem.inner_text().strip() if title_elem.count() > 0 else ''
+                    price_text = price_elem.inner_text().strip() if price_elem.count() > 0 else ''
+                    mileage_text = mileage_elem.inner_text().strip() if mileage_elem.count() > 0 else ''
+                    year_text = year_elem.inner_text().strip() if year_elem.count() > 0 else ''
+                    url = link_elem.get_attribute('href') if link_elem.count() > 0 else ''
+                    
+                    if not title or not price_text:
+                        continue
+                    
+                    # Parser le titre
+                    parts = title.split(' ')
+                    make = parts[0] if parts else ''
+                    model = ' '.join(parts[1:2]) if len(parts) > 1 else ''
+                    version = ' '.join(parts[2:]) if len(parts) > 2 else ''
+                    
+                    # Parser prix
+                    price = self._extract_price(price_text)
+                    if not price or price == 0:
+                        continue
+                    
+                    # Parser kilométrage
+                    mileage = self._parse_mileage(mileage_text)
+                    
+                    # Parser année
+                    year = self._extract_year_from_text(year_text) or self._extract_year_from_text(title)
+                    
+                    # Images
+                    img_elem = page.locator('img').first
+                    images = []
+                    try:
+                        img_src = img_elem.get_attribute('src') or img_elem.get_attribute('data-src')
+                        if img_src:
+                            images = [img_src]
+                    except:
+                        pass
+                    
+                    car = Car(
+                        id=f"lc_{hash(title + str(price))}",
+                        source='lacentrale',
+                        make=make,
+                        model=model,
+                        version=version,
+                        year=year,
+                        mileage=mileage,
+                        price=price,
+                        fuel_type='',  # À extraire si possible
+                        transmission='',
+                        location='',
+                        url=f"https://www.lacentrale.fr{url}" if url and not url.startswith('http') else url,
+                        images=images,
+                        first_seen=datetime.now().isoformat(),
+                        price_history=[{'price': price, 'date': datetime.now().isoformat()}],
+                        previous_owners=0
+                    )
+                    cars.append(car)
+                    
+                except Exception as e:
+                    logger.debug(f"Erreur extraction LaCentrale: {e}")
+                    continue
+                    
+        except Exception as e:
+            logger.debug(f"Erreur extraction LaCentrale: {e}")
+        
+        return cars
+
+    def _go_to_next_page_lacentrale(self, page) -> bool:
+        try:
+            page.wait_for_timeout(2000)
+            next_selectors = [
+                'a:has-text("Suivant")',
+                'button:has-text("Suivant")',
+                'a[aria-label="Page suivante"]',
+                '.pagination a:has-text("›")',
+                '.pagination a:has-text("»")',
+                '.pagination .next a',
+                '.pagination .next',
+                '[data-testid="pagination-next"]',
+            ]
+            for sel in next_selectors:
+                try:
+                    btn = page.locator(sel).first
+                    if btn.count() > 0 and btn.is_visible(timeout=1000):
+                        if not btn.is_disabled():
+                            btn.click()
+                            page.wait_for_timeout(3000)
+                            return True
+                except:
+                    continue
+            return False
+        except Exception as e:
+            logger.debug(f"Pas de page suivante LaCentrale: {e}")
+            return False
 
     def _scrape_argus(self, page) -> List[Car]:
         """Scrape Argus - liste voitures occasion"""
         cars = []
-        logger.info("Argus scraping non encore implémenté")
+        logger.info("=== Scraping Argus ===")
+        
+        # Construire l'URL de recherche Argus
+        base_url = "https://www.largus.fr/occasion"
+        params = []
+        if self.filters.get('max_price'):
+            params.append(f"budgetMax={self.filters['max_price']}")
+        if self.filters.get('max_mileage'):
+            params.append(f"kmMax={self.filters['max_mileage']}")
+        if self.filters.get('min_year'):
+            params.append(f"yearMin={self.filters['min_year']}")
+        
+        fuel_map = {'Petrol': 'ESSENCE', 'Diesel': 'DIESEL', 'Hybrid': 'HYBRIDE', 'Electric': 'ELECTRIQUE', 'Plug-in Hybrid': 'HYBRIDE_RECHARGEABLE'}
+        fuel_types = self.filters.get('fuel_types', [])
+        if fuel_types:
+            energies = [fuel_map.get(f, f) for f in fuel_types]
+            params.append(f"energies={','.join(energies)}")
+        
+        models = self.filters.get('models', [])
+        if models:
+            makes = [m.split()[0] for m in models]
+            params.append(f"makes={','.join(makes)}")
+        
+        params.append("page=1")
+        params.append("sort=relevance")
+        
+        query = "&".join(params)
+        search_url = f"{base_url}?{query}"
+        
+        logger.info(f"Navigation Argus: {search_url}")
+        
+        try:
+            page.goto(search_url, wait_until='domcontentloaded', timeout=60000)
+            page.wait_for_timeout(5000)
+            
+            for page_num in range(1, self.max_pages + 1):
+                logger.info(f"  Page {page_num}...")
+                
+                cars = self._extract_argus_cars(page)
+                logger.info(f"  Trouvé {len(cars)} voitures")
+                
+                if not self._go_to_next_page_argus(page):
+                    break
+                page.wait_for_timeout(3000)
+                
+        except Exception as e:
+            logger.error(f"Erreur Argus: {e}")
+        
         return cars
+
+    def _extract_argus_cars(self, page) -> List[Car]:
+        cars = []
+        try:
+            # Argus utilise des cartes de véhicules
+            car_elements = page.locator('.vehicle-card, .ad-card, .listing-item, .car-card').all()
+            
+            for elem in car_elements:
+                try:
+                    title_elem = elem.locator('.title, .vehicle-title, h3, .ad-title').first
+                    price_elem = elem.locator('.price, .price-value, .price__value').first
+                    mileage_elem = elem.locator('.mileage, .km, .odometer').first
+                    year_elem = elem.locator('.year, .annee, .registration-year').first
+                    link_elem = elem.locator('a').first
+                    
+                    title = title_elem.inner_text().strip() if title_elem.count() > 0 else ''
+                    price_text = price_elem.inner_text().strip() if price_elem.count() > 0 else ''
+                    mileage_text = mileage_elem.inner_text().strip() if mileage_elem.count() > 0 else ''
+                    year_text = year_elem.inner_text().strip() if year_elem.count() > 0 else ''
+                    url = link_elem.get_attribute('href') if link_elem.count() > 0 else ''
+                    
+                    if not title or not price_text:
+                        continue
+                    
+                    parts = title.split(' ')
+                    make = parts[0] if parts else ''
+                    model = ' '.join(parts[1:2]) if len(parts) > 1 else ''
+                    version = ' '.join(parts[2:]) if len(parts) > 2 else ''
+                    
+                    price = self._extract_price(price_text)
+                    if not price or price == 0:
+                        continue
+                    
+                    mileage = self._parse_mileage(mileage_text)
+                    year = self._extract_year_from_text(year_text) or self._extract_year_from_text(title)
+                    
+                    img_elem = page.locator('img').first
+                    images = []
+                    try:
+                        img_src = img_elem.get_attribute('src') or img_elem.get_attribute('data-src')
+                        if img_src:
+                            images = [img_src]
+                    except:
+                        pass
+                    
+                    car = Car(
+                        id=f"argus_{hash(title + str(price))}",
+                        source='argus',
+                        make=make,
+                        model=model,
+                        version=version,
+                        year=year,
+                        mileage=mileage,
+                        price=price,
+                        fuel_type='',
+                        transmission='',
+                        location='',
+                        url=f"https://www.largus.fr{url}" if url and not url.startswith('http') else url,
+                        images=images,
+                        first_seen=datetime.now().isoformat(),
+                        price_history=[{'price': price, 'date': datetime.now().isoformat()}],
+                        previous_owners=0
+                    )
+                    cars.append(car)
+                    
+                except Exception as e:
+                    logger.debug(f"Erreur extraction Argus: {e}")
+                    continue
+                    
+        except Exception as e:
+            logger.debug(f"Erreur extraction Argus: {e}")
+        
+        return cars
+
+    def _go_to_next_page_argus(self, page) -> bool:
+        try:
+            page.wait_for_timeout(2000)
+            next_selectors = [
+                'a:has-text("Suivant")',
+                'button:has-text("Suivant")',
+                'a[aria-label="Page suivante"]',
+                '.pagination a:has-text("›")',
+                '.pagination a:has-text("»")',
+                '.pagination .next a',
+                '.pagination .next',
+                '[data-testid="pagination-next"]',
+            ]
+            for sel in next_selectors:
+                try:
+                    btn = page.locator(sel).first
+                    if btn.count() > 0 and btn.is_visible(timeout=1000):
+                        if not btn.is_disabled():
+                            btn.click()
+                            page.wait_for_timeout(3000)
+                            return True
+                except:
+                    continue
+            return False
+        except Exception as e:
+            logger.debug(f"Pas de page suivante Argus: {e}")
+            return False
 
     def _go_to_next_page(self, page) -> bool:
         try:
@@ -454,6 +766,45 @@ class MultiSourceScraper:
         if any(w in text_lower for w in ['automatic', 'automatique', 'dsg', 'tiptronic', 'bva', 'cvt', 'auto', 'pdg', '7g', '8g', '9g']):
             return 'Automatic'
         return 'Manual'
+
+    def _extract_price(self, text: str) -> Optional[float]:
+        if not text:
+            return None
+        patterns = [
+            r'(\d{1,3}(?:[ \u202f.,]\d{3})*)\s*€',
+            r'(\d{1,3}(?:[ \u202f.,]\d{3})*)\s*EUR',
+            r'(\d{5,6})'
+        ]
+        for pattern in patterns:
+            matches = re.findall(pattern, text, re.IGNORECASE)
+            for m in matches:
+                try:
+                    val = int(m.replace(' ', '').replace('\u202f', '').replace(',', '').replace('.', ''))
+                    if 1000 <= val <= 500000:
+                        return float(val)
+                except:
+                    continue
+        return None
+
+    def _parse_mileage(self, text: str) -> int:
+        if not text:
+            return 0
+        cleaned = re.sub(r'[^\d]', '', text.replace('\u202f', '').replace(' ', ''))
+        try:
+            val = int(cleaned)
+            if 0 <= val <= 1000000:
+                return val
+        except:
+            pass
+        return 0
+
+    def _extract_year_from_text(self, text: str) -> int:
+        if not text:
+            return 0
+        matches = re.findall(r'\b(20[12]\d)\b', text)
+        if matches:
+            return int(matches[0])
+        return 0
 
     def find_new_and_dropped(self, cars: List[Car]) -> tuple:
         new_cars = []
