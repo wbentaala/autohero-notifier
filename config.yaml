@@ -13,51 +13,53 @@ filters:
   
   # Marques/Modèles recherchés (laisser vide pour tous)
   # Exemples: "BMW 3 Series", "Audi A4", "VW Golf", "Mercedes C-Class"
-  # Utilisez les noms exacts d'Autohero (voir logs pour trouver les bons noms)
   models: ["Kia", "Hyundai", "Honda", "Toyota", "Lexus"]
   
   # Types de carrosserie (laisser vide pour tous)
-  # Valeurs courantes: "SUV", "Berline", "Compacte", "Break", "Citadine", "Monospace", "Coupe", "Cabriolet", "Utilitaire"
   body_types: ["SUV"]
   
   # Types de carburant acceptés (laisser vide pour tous)
-  # Valeurs possibles: "Petrol", "Diesel", "Hybrid", "Electric", "Plug-in Hybrid"
   fuel_types: ["Hybrid", "Plug-in Hybrid"]
   
   # Nombre max d'anciens propriétaires (laisser vide pour tous)
-  # 1 = 1 seul propriétaire (ancien propriétaire = 1)
-  # 2 = max 2 anciens propriétaires, etc.
   max_previous_owners: 1
   
   # Transmission acceptée (laisser vide pour toutes)
-  # Valeurs possibles: "Manual", "Automatic"
   transmissions: []
   
   # Seuil de baisse de prix pour alerter (en %)
-  # Ex: 5 = alerter si prix a baissé de 5% ou plus
   price_drop_threshold: 5
+  
+  # Mots-clés à exclure (voitures accidentées, etc.)
+  exclude_keywords: ["accident", "accidenté", "choc", "reconstruit", "épave", "épavé", "hs", "cassé", "pneu", "rayé", "griffé"]
+  
+  # Prix maximum au km (€/km) - détection arnaques
+  max_price_per_km: 0.40
+  
+  # Contrôle technique max mois
+  ctl_max_months: 6
 
-# Configuration Telegram (remplissez avec vos valeurs)
+# Configuration Telegram
 telegram:
-  bot_token: ""  # Votre bot token (ex: 123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ)
-  chat_id: ""    # Votre chat ID (ex: 123456789 ou -1001234567890)
+  bot_token: ""
+  chat_id: ""
 
 # Configuration de l'exécution
 schedule:
-  # Heure d'exécution (UTC) - format cron
-  # "0 7 * * *" = 7h00 UTC = 8h00 heure française (hiver) / 9h00 (été)
-  cron: "0 7 * * *"
-  
-  # Nombre max de voitures à notifier par jour
+  cron: "*/10 5-20 * * *"
   max_notifications: 10
 
 # Configuration Autohero
 autohero:
-  # Pays/Région (fr, de, nl, be, at, es, it)
   country: "fr"
-  
-  # Nombre de pages à scraper par marque/modèle
   max_pages: 1
-  
-  # Délai entre requêtes (secondes) pour éviter le blocage
   request_delay: 2
+
+# Configuration comparateurs prix
+price_comparison:
+  enabled: true
+  sources: ["argus", "lacentrale"]
+  # Pourcentage max au-dessus du prix marché pour alerter
+  max_market_premium_pct: 10
+  # Pourcentage en-dessous du prix marché pour "bonne affaire"
+  good_deal_threshold_pct: -5

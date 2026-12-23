@@ -19,6 +19,8 @@ import yaml
 import requests
 from playwright.sync_api import sync_playwright
 
+from price_comparison import PriceComparator
+
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
@@ -586,7 +588,7 @@ class TelegramNotifier:
             logger.error(f"Erreur Telegram: {e}")
             return False
 
-    def send_car(self, car: Car, is_new: bool = True, drop_pct: float = 0, elapsed: float = 0) -> bool:
+    def send_car(self, car: Car, is_new: bool = True, drop_pct: float = 0, elapsed: float = 0, market_analysis: Optional[Dict] = None) -> bool:
         emoji = "🆕" if is_new else "📉"
         action = "Nouvelle voiture" if is_new else "Baisse de prix"
 
@@ -612,8 +614,26 @@ class TelegramNotifier:
             "",
             f"[🔗 Voir sur Autohero]({car.url})",
             "",
-            f"⏱ *{elapsed:.0f}s*",
         ]
+
+        # Ajout analyse prix marché
+        if market_analysis:
+            lines.append("")
+            lines.append("📊 **Comparaison Prix Marché**")
+            if market_analysis.get('market_price'):
+                lines.append(f"📊 Prix marché: *{market_analysis['market_price']:,.0f} €*")
+                lines.append(f"📈 Écart: *{market_analysis['premium_pct']:+.1f}%*")
+            if market_analysis.get('sources'):
+                for src in market_analysis['sources']:
+                    lines.append(f"  • {src}")
+            lines.append(f"*{market_analysis.get('message', '')}*")
+
+        lines.extend([
+            "",
+            f"[🔗 Voir sur Autohero]({car.url})",
+            "",
+            f"⏱ *{elapsed:.0f}s*",
+        ])
 
         text = "\n".join([l for l in lines if l])
 
@@ -669,6 +689,7 @@ def main():
 
     scraper = AutoheroPlaywrightScraper(config)
     notifier = TelegramNotifier(config['telegram']['bot_token'], config['telegram']['chat_id'])
+    comparator = PriceComparator(config)
 
     logger.info("🔍 Scraping en cours...")
     cars = scraper.scrape()
@@ -681,7 +702,10 @@ def main():
 
     for car in new_cars[:max_notif]:
         logger.info(f"Notification: {car.full_name}")
-        notifier.send_car(car, is_new=True, elapsed=time.time() - start_time)
+        # Comparaison prix marché
+        market_prices = comparator.get_market_prices(car)
+        analysis = comparator.analyze_price(car.price, market_prices)
+        notifier.send_car(car, is_new=True, elapsed=time.time() - start_time, market_analysis=analysis)
         time.sleep(2)
 
     for car in dropped_cars[:max_notif]:
