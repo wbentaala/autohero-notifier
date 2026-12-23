@@ -16,6 +16,7 @@ on:
       - 'autohero_scraper_playwright.py'
       - 'config.yaml'
       - 'requirements.txt'
+      - 'inject_secrets.py'
 
 jobs:
   notify:
@@ -34,23 +35,7 @@ jobs:
           playwright install chromium
           playwright install-deps chromium
       - name: Inject secrets into config.yaml
-        shell: bash
-        run: |
-          cat > inject.py << 'EOF'
-import yaml, os
-with open('config.yaml', 'rb') as f:
-    config = yaml.safe_load(f)
-if os.environ.get('TELEGRAM_BOT_TOKEN'):
-    config['telegram']['bot_token'] = os.environ['TELEGRAM_BOT_TOKEN']
-if os.environ.get('TELEGRAM_CHAT_ID'):
-    config['telegram']['chat_id'] = os.environ['TELEGRAM_CHAT_ID']
-max_pages = os.environ.get('MAX_PAGES')
-if max_pages:
-    config['autohero']['max_pages'] = int(max_pages)
-with open('config.yaml', 'w') as f:
-    yaml.dump(config, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
-EOF
-          python3 inject.py
+        run: python inject_secrets.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
