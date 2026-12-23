@@ -7,10 +7,10 @@ import requests
 
 def main():
     gist_id = os.environ.get('GIST_ID')
-    token = os.environ.get('GITHUB_TOKEN')
+    token = os.environ.get('GH_PAT')
     
     if not gist_id or not token:
-        print("GIST_ID or GITHUB_TOKEN not set, starting with empty cache")
+        print("GIST_ID or GH_PAT not set, starting with empty cache")
         with open('seen_cars.json', 'w') as f:
             json.dump({}, f)
         return

@@ -17,6 +17,8 @@ on:
       - 'config.yaml'
       - 'requirements.txt'
       - 'inject_secrets.py'
+      - 'load_seen_cars.py'
+      - 'save_seen_cars.py'
 
 jobs:
   notify:
@@ -38,13 +40,19 @@ jobs:
         run: python load_seen_cars.py
         env:
           GIST_ID: ${{ secrets.GIST_ID }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_PAT: ${{ secrets.GH_PAT }}
       - name: Inject secrets into config.yaml
         run: python inject_secrets.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           MAX_PAGES: ${{ github.event.inputs.max_pages || 3 }}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install chromium
+          playwright install-deps chromium
       - name: Run Playwright scraper
         run: python autohero_scraper_playwright.py
         env:
@@ -56,7 +64,7 @@ jobs:
         run: python save_seen_cars.py
         env:
           GIST_ID: ${{ secrets.GIST_ID }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_PAT: ${{ secrets.GH_PAT }}
       - name: Upload logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
