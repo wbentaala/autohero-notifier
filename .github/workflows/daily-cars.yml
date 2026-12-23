@@ -35,7 +35,20 @@ jobs:
           playwright install-deps chromium
       - name: Inject secrets into config.yaml
         run: |
-          python3 -c "import yaml, os; c=yaml.safe_load(open('config.yaml')); c['telegram']['bot_token']=os.environ.get('TELEGRAM_BOT_TOKEN',c['telegram']['bot_token']); c['telegram']['chat_id']=os.environ.get('TELEGRAM_CHAT_ID',c['telegram']['chat_id']); mp=os.environ.get('MAX_PAGES'); c['autohero']['max_pages']=int(mp) if mp else c['autohero']['max_pages']; yaml.dump(c, open('config.yaml','w'), default_flow_style=False, sort_keys=False)"
+          python3 -c "
+import yaml, os
+with open('config.yaml', 'rb') as f:
+    config = yaml.safe_load(f)
+if os.environ.get('TELEGRAM_BOT_TOKEN'):
+    config['telegram']['bot_token'] = os.environ['TELEGRAM_BOT_TOKEN']
+if os.environ.get('TELEGRAM_CHAT_ID'):
+    config['telegram']['chat_id'] = os.environ['TELEGRAM_CHAT_ID']
+max_pages = os.environ.get('MAX_PAGES')
+if max_pages:
+    config['autohero']['max_pages'] = int(max_pages)
+with open('config.yaml', 'w') as f:
+    yaml.dump(config, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
+"
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
