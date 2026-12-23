@@ -903,6 +903,16 @@ class TelegramNotifier:
             logger.error(f"Erreur Telegram: {e}")
             return False
 
+    def send_summary(self, new_count: int, dropped_count: int, elapsed: float = 0) -> bool:
+        text = (
+            f"✅ *Recherche terminée* ({datetime.now().strftime('%d/%m/%Y %H:%M')})\n\n"
+            f"🆕 Nouvelles: {new_count}\n"
+            f"📉 Baisses: {dropped_count}\n\n"
+            f"⏱ *Durée totale: {elapsed:.0f}s*"
+        )
+        logger.info(f"Sending summary: {text}")
+        return self.send_message(text)
+
 
 def load_config() -> Dict:
     config_path = Path('config.yaml')
@@ -933,9 +943,13 @@ def main():
 
     logger.info("🔍 Scraping en cours...")
     cars = scraper.scrape()
-    logger.info(f"Trouvé {len(cars)} voitures correspondant aux critères")
+    logger.info(f"Trouvé {len(cars)} voitures correspondant aux critères}")
 
-    # Ici on pourrait ajouter la comparaison prix marché si nécessaire
+    new_count = len([c for c in cars if c.get("is_new")])
+    dropped_count = len([c for c in cars if not c.get("is_new")])
+
+    notifier = TelegramNotifier(config['telegram']['bot_token'], config['telegram']['chat_id'])
+    notifier.send_summary(new_count, dropped_count, elapsed=time.time() - start_time)
 
     logger.info("✅ Terminé")
 
