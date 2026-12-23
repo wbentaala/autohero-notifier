@@ -34,6 +34,13 @@ jobs:
           pip install -r requirements.txt
           playwright install chromium
           playwright install-deps chromium
+      - name: Cache seen_cars.json
+        uses: actions/cache@v4
+        with:
+          path: seen_cars.json
+          key: seen-cars-${{ runner.os }}-${{ hashFiles('config.yaml') }}
+          restore-keys: |
+            seen-cars-${{ runner.os }}-
       - name: Inject secrets into config.yaml
         run: python inject_secrets.py
         env:
