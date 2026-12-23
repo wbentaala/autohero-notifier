@@ -36,7 +36,7 @@ jobs:
       - name: Inject secrets into config.yaml
         run: |
           python3 -c "
-import yaml, os, sys
+import yaml, os
 with open('config.yaml', 'r') as f:
     config = yaml.safe_load(f)
 if os.environ.get('TELEGRAM_BOT_TOKEN'):
