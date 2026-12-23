@@ -34,8 +34,9 @@ jobs:
           playwright install chromium
           playwright install-deps chromium
       - name: Inject secrets into config.yaml
+        shell: bash
         run: |
-          python3 -c "
+          cat > inject.py << 'EOF'
 import yaml, os
 with open('config.yaml', 'rb') as f:
     config = yaml.safe_load(f)
@@ -48,7 +49,8 @@ if max_pages:
     config['autohero']['max_pages'] = int(max_pages)
 with open('config.yaml', 'w') as f:
     yaml.dump(config, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
-"
+EOF
+          python3 inject.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
