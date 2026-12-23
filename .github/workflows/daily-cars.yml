@@ -13,17 +13,18 @@ on:
   push:
     branches: [main]
     paths:
-      - 'autohero_scraper_playwright.py'
+      - 'multi_source_scraper.py'
       - 'config.yaml'
       - 'requirements.txt'
       - 'inject_secrets.py'
       - 'load_seen_cars.py'
       - 'save_seen_cars.py'
+      - 'price_comparison.py'
 
 jobs:
   notify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -53,8 +54,8 @@ jobs:
           pip install -r requirements.txt
           playwright install chromium
           playwright install-deps chromium
-      - name: Run Playwright scraper
-        run: python autohero_scraper_playwright.py
+      - name: Run Multi-Source Scraper
+        run: python multi_source_scraper.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
