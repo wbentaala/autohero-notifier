@@ -842,7 +842,11 @@ class TelegramNotifier:
     def __init__(self, bot_token: str, chat_id: str):
         self.bot_token = bot_token
         self.chat_id = chat_id
-        self.api_url = f"https://api.telegram.org/bot{bot_token}"
+        # Enlever le préfixe "bot" s'il est déjà présent dans le token
+        normalized_token = bot_token
+        if normalized_token.startswith("bot"):
+            normalized_token = normalized_token[3:]
+        self.api_url = f"https://api.telegram.org/bot{normalized_token}"
 
     def send_message(self, text: str, parse_mode: str = 'Markdown') -> bool:
         try:
@@ -943,7 +947,7 @@ def main():
 
     logger.info("🔍 Scraping en cours...")
     cars = scraper.scrape()
-    logger.info(f"Trouvé {len(cars)} voitures correspondant aux critères}")
+    logger.info(f"Trouvé {len(cars)} voitures correspondant aux critères")
 
     new_count = len([c for c in cars if c.get("is_new")])
     dropped_count = len([c for c in cars if not c.get("is_new")])

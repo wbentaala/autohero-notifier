@@ -41,8 +41,8 @@ filters:
 
 # Configuration Telegram
 telegram:
-  bot_token: ""
-  chat_id: ""
+  bot_token: "9196579892:AAEgwC-K0NDve-ni01zOMYrdvZFkARmdous"
+  chat_id: "961585132"
 
 # Configuration de l'exécution
 schedule:
